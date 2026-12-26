@@ -6,6 +6,8 @@ import {
   PanResponderGestureState
 } from 'react-native';
 
+import { ToastPosition } from '../types';
+
 export function startShouldSetPanResponder() {
   return true;
 }
@@ -23,18 +25,21 @@ export function moveShouldSetPanResponder(
 
 export function shouldDismissView(
   newAnimatedValue: number,
-  gesture: PanResponderGestureState
+  gesture: PanResponderGestureState,
+  position: ToastPosition
 ) {
   const dismissThreshold = 0.65;
   const { vy, dy } = gesture;
+  const isTowardsEdge = position === 'bottom' ? dy > 0 : dy < 0;
   return (
     newAnimatedValue <= dismissThreshold ||
-    (Math.abs(vy) >= dismissThreshold && dy < 0)
+    (Math.abs(vy) >= dismissThreshold && isTowardsEdge)
   );
 }
 
 export type UsePanResponderParams = {
   animatedValue: RefObject<Animated.Value>;
+  position: ToastPosition;
   computeNewAnimatedValueForGesture: (
     gesture: PanResponderGestureState
   ) => number;
@@ -47,6 +52,7 @@ export type UsePanResponderParams = {
 
 export function usePanResponder({
   animatedValue,
+  position,
   computeNewAnimatedValueForGesture,
   onDismiss,
   onRestore,
@@ -79,13 +85,20 @@ export function usePanResponder({
       if (disable) return;
 
       const newAnimatedValue = computeNewAnimatedValueForGesture(gesture);
-      if (shouldDismissView(newAnimatedValue, gesture)) {
+      if (shouldDismissView(newAnimatedValue, gesture, position)) {
         onDismiss();
       } else {
         onRestore();
       }
     },
-    [computeNewAnimatedValueForGesture, onEnd, onDismiss, onRestore, disable]
+    [
+      computeNewAnimatedValueForGesture,
+      onEnd,
+      onDismiss,
+      onRestore,
+      disable,
+      position
+    ]
   );
 
   const onTerminate = React.useCallback(() => {
