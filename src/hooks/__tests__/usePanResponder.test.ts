@@ -4,10 +4,15 @@ import { renderHook } from '@testing-library/react-hooks';
 import { Animated, GestureResponderEvent } from 'react-native';
 
 import { mockGestureValues } from '../../__helpers__/PanResponder';
+import { ToastPosition } from '../../types';
 import { usePanResponder } from '../usePanResponder';
 import { moveShouldSetPanResponder, startShouldSetPanResponder } from '..';
 
-const setup = ({ newAnimatedValueForGesture = 0, disable = false } = {}) => {
+const setup = ({
+  newAnimatedValueForGesture = 0,
+  disable = false,
+  position = 'top' as ToastPosition
+} = {}) => {
   const animatedValue = {
     current: new Animated.Value(0)
   };
@@ -22,6 +27,7 @@ const setup = ({ newAnimatedValueForGesture = 0, disable = false } = {}) => {
   const utils = renderHook(() =>
     usePanResponder({
       animatedValue,
+      position,
       computeNewAnimatedValueForGesture,
       onDismiss,
       onRestore,
@@ -107,6 +113,28 @@ describe('test usePanResponder hook', () => {
     expect(computeNewAnimatedValueForGesture).toBeCalledWith(gesture);
     expect(onDismiss).toHaveBeenCalled();
   });
+
+  it.each([
+    { position: 'top', direction: 'up', dy: -10, vy: -0.8, dismissed: true },
+    { position: 'top', direction: 'down', dy: 10, vy: 0.8, dismissed: false },
+    { position: 'bottom', direction: 'down', dy: 10, vy: 0.8, dismissed: true },
+    { position: 'bottom', direction: 'up', dy: -10, vy: -0.8, dismissed: false }
+  ] as const)(
+    'a fast swipe $direction on a $position toast dismisses it: $dismissed',
+    ({ position, dy, vy, dismissed }) => {
+      const { result, onDismiss, onRestore } = setup({
+        newAnimatedValueForGesture: 1,
+        position
+      });
+      result.current.onRelease({} as GestureResponderEvent, {
+        ...mockGestureValues,
+        dy,
+        vy
+      });
+      expect(onDismiss).toHaveBeenCalledTimes(dismissed ? 1 : 0);
+      expect(onRestore).toHaveBeenCalledTimes(dismissed ? 0 : 1);
+    }
+  );
 
   it('calls onRestore when swipe gesture value is not below dismiss threshold', () => {
     const { result, computeNewAnimatedValueForGesture, onRestore } = setup({

@@ -133,6 +133,7 @@ export function AnimatedContainer({
   );
   const { panResponder } = usePanResponder({
     animatedValue,
+    position,
     computeNewAnimatedValueForGesture,
     onDismiss,
     onRestore,
