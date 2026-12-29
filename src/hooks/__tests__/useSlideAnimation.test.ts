@@ -164,4 +164,28 @@ describe('test translateYOutputRangeFor function', () => {
       })
     ).toEqual([40, -405]);
   });
+
+  it('ignores keyboardOffset for position: bottom when keyboard is hidden', () => {
+    expect(
+      translateYOutputRangeFor({
+        ...defaultParams,
+        position: 'bottom',
+        height: 20,
+        keyboardHeight: 0,
+        bottomOffset: 2
+      })
+    ).toEqual([40, -2]);
+  });
+
+  it('ignores keyboard for position: bottom when avoidKeyboard is false', () => {
+    expect(
+      translateYOutputRangeFor({
+        ...defaultParams,
+        position: 'bottom',
+        height: 20,
+        keyboardHeight: 400,
+        avoidKeyboard: false
+      })
+    ).toEqual([40, -60]);
+  });
 });
