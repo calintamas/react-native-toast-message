@@ -1,7 +1,8 @@
 /* eslint-env jest */
 
-import { render } from '@testing-library/react-native';
+import { act, render } from '@testing-library/react-native';
 import React from 'react';
+import { Animated } from 'react-native';
 
 import { ToastUI, ToastUIProps } from '../ToastUI';
 import { DEFAULT_OPTIONS } from '../useToast';
@@ -58,7 +59,7 @@ describe('test ToastUI component', () => {
   });
 
   it('passes visibilityTime to custom Toast layouts', () => {
-    const customToast = jest.fn(() => null);
+    const customToast = jest.fn((_props: unknown) => null);
 
     setup({
       options: {
@@ -71,9 +72,80 @@ describe('test ToastUI component', () => {
       }
     });
 
-    expect(customToast).toHaveBeenCalledWith(
+    expect(customToast.mock.calls[0][0]).toEqual(
       expect.objectContaining({ visibilityTime: 10000 })
     );
+  });
+
+  it('keeps hooks local to each custom layout when switching types', () => {
+    const cleanup = jest.fn();
+    const mounted = jest.fn();
+    const First = () => {
+      React.useEffect(() => cleanup, []);
+      return null;
+    };
+    const Second = () => {
+      React.useEffect(() => {
+        mounted();
+      }, []);
+      return null;
+    };
+    const props = {
+      data: {},
+      show: jest.fn(),
+      hide: jest.fn(),
+      config: { first: First, second: Second }
+    };
+    const { rerender } = setup({
+      ...props,
+      options: { ...DEFAULT_OPTIONS, type: 'first' }
+    });
+    rerender(
+      <ToastUI
+        {...props}
+        isVisible
+        options={{ ...DEFAULT_OPTIONS, type: 'second' }}
+      />
+    );
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    expect(mounted).toHaveBeenCalledTimes(1);
+  });
+
+  it('unmounts a custom layout only after its current exit finishes', () => {
+    const start = jest.fn();
+    const spring = jest.spyOn(Animated, 'spring').mockReturnValue({
+      start,
+      stop: jest.fn(),
+      reset: jest.fn()
+    });
+    const cleanup = jest.fn();
+    const Custom = () => {
+      React.useEffect(() => cleanup, []);
+      return null;
+    };
+    const props = {
+      data: {},
+      show: jest.fn(),
+      hide: jest.fn(),
+      config: { custom: Custom },
+      options: { ...DEFAULT_OPTIONS, type: 'custom' }
+    };
+    try {
+      const { rerender } = setup(props);
+      rerender(<ToastUI {...props} isVisible={false} />);
+      const firstExit = start.mock.calls[start.mock.calls.length - 1][0];
+      expect(cleanup).not.toHaveBeenCalled();
+      rerender(<ToastUI {...props} isVisible />);
+      act(() => firstExit({ finished: true }));
+      expect(cleanup).not.toHaveBeenCalled();
+
+      rerender(<ToastUI {...props} isVisible={false} />);
+      const lastExit = start.mock.calls[start.mock.calls.length - 1][0];
+      act(() => lastExit({ finished: true }));
+      expect(cleanup).toHaveBeenCalledTimes(1);
+    } finally {
+      spring.mockRestore();
+    }
   });
 
   it('throws when trying to render an undefined Toast type', () => {

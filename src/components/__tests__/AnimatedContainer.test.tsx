@@ -26,6 +26,7 @@ const setup = (props?: Omit<Partial<AnimatedContainerProps>, 'children'>) => {
   const onHide = jest.fn();
   const defaultProps: Omit<AnimatedContainerProps, 'children'> = {
     isVisible: false,
+    unmountOnHide: false,
     position: 'top',
     swipeable: true,
     topOffset: 40,
@@ -55,6 +56,11 @@ const defaultStyles: ViewStyle = {
 };
 
 describe('test AnimatedContainer component', () => {
+  it('does not mount a hidden custom layout before its first show', () => {
+    const { queryByTestId } = setup({ unmountOnHide: true });
+    expect(queryByTestId('childView')).toBeNull();
+  });
+
   it('is hidden by default', () => {
     const { queryByTestId } = setup();
     expect(queryByTestId('toastAnimatedContainer')).toHaveStyle({

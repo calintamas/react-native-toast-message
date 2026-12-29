@@ -6,6 +6,7 @@ import { InfoToast } from './components/InfoToast';
 import { SuccessToast } from './components/SuccessToast';
 import {
   ToastConfig,
+  ToastConfigParams,
   ToastData,
   ToastHideParams,
   ToastOptions,
@@ -51,7 +52,10 @@ function renderComponent({
     ...defaultToastConfig,
     ...config
   };
-  const ToastComponent = toastConfig[type];
+  // React 17's component types have a narrower return type than ToastConfig.
+  const ToastComponent = toastConfig[type] as React.ComponentType<
+    ToastConfigParams<unknown>
+  >;
 
   if (!ToastComponent) {
     throw new Error(
@@ -59,7 +63,9 @@ function renderComponent({
     );
   }
 
-  return ToastComponent({
+  // Give each layout its own hook state and cleanup lifecycle.
+  return React.createElement(ToastComponent, {
+    key: type,
     position,
     type,
     isVisible,
@@ -76,7 +82,7 @@ function renderComponent({
 }
 
 export function ToastUI(props: ToastUIProps) {
-  const { isVisible, options, hide, onRestorePosition } = props;
+  const { isVisible, options, hide, config, onRestorePosition } = props;
   const {
     position,
     topOffset,
@@ -90,6 +96,7 @@ export function ToastUI(props: ToastUIProps) {
   return (
     <AnimatedContainer
       isVisible={isVisible}
+      unmountOnHide={Boolean(config?.[options.type])}
       position={position}
       topOffset={topOffset}
       bottomOffset={bottomOffset}

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Animated, Dimensions, PanResponderGestureState } from 'react-native';
 
-import { useLogger, useGesture } from '../contexts';
+import { useGesture, useLogger } from '../contexts';
 import {
   useIsomorphicLayoutEffect,
   usePanResponder,
@@ -17,6 +17,7 @@ import { styles } from './AnimatedContainer.styles';
 export type AnimatedContainerProps = {
   children: ReactChildren;
   isVisible: boolean;
+  unmountOnHide: boolean;
   position: ToastPosition;
   topOffset: number;
   swipeable: boolean;
@@ -73,6 +74,7 @@ export function animatedValueFor(
 export function AnimatedContainer({
   children,
   isVisible,
+  unmountOnHide,
   position,
   topOffset,
   bottomOffset,
@@ -100,6 +102,7 @@ export function AnimatedContainer({
     });
 
   const disable = !swipeable || !isVisible;
+  const [exited, setExited] = React.useState(!isVisible);
 
   const onStart = React.useCallback(() => {
     log('Swipe, pan start');
@@ -138,16 +141,34 @@ export function AnimatedContainer({
     onRestore,
     onStart,
     onEnd,
-    disable,
+    disable
   });
 
   useIsomorphicLayoutEffect(() => {
-    const newAnimationValue = isVisible ? 1 : 0;
-    animate(newAnimationValue);
+    let current = true;
+    if (isVisible && unmountOnHide) {
+      setExited(false);
+    }
+    animate(isVisible ? 1 : 0, ({ finished }) => {
+      if (current && finished && !isVisible && unmountOnHide) {
+        setExited(true);
+      }
+    });
+    return () => {
+      // An interrupted exit must not remove the next toast.
+      current = false;
+    };
     // `translateY` is rebuilt whenever the target position changes, but a
     // rebuilt interpolation is never driven unless the animation runs again,
     // so without these deps the container keeps the transform it came in with
-  }, [animate, isVisible, keyboardHeight, bottomOffset, topOffset]);
+  }, [
+    animate,
+    isVisible,
+    keyboardHeight,
+    bottomOffset,
+    topOffset,
+    unmountOnHide
+  ]);
 
   return (
     <Animated.View
@@ -158,7 +179,7 @@ export function AnimatedContainer({
       // By doing this, tapping buttons behind the Toast is allowed
       pointerEvents='box-none'
       {...panResponder.panHandlers}>
-      {children}
+      {unmountOnHide && !isVisible && exited ? null : children}
     </Animated.View>
   );
 }

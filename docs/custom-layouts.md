@@ -73,7 +73,9 @@ export function App(props) {
 }
 ```
 
-Then just use the library as before.
+Each configured layout renders as a React component and can use hooks. Define it outside your app component so React can keep its state across renders.
+
+When a Toast hides, the layout stays mounted during the exit animation. Once the exit finishes, React unmounts the layout and runs its effect cleanups. Showing the same type again before that exit finishes keeps the layout mounted.
 
 For example, if I want to show the new `tomatoToast` type I just created above:
 
