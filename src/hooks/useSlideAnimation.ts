@@ -29,7 +29,9 @@ export function translateYOutputRangeFor({
 }) {
   const offset = position === 'bottom' ? bottomOffset : topOffset;
   const keyboardAwareOffset =
-    position === 'bottom' && avoidKeyboard ? keyboardHeight + keyboardOffset : 0;
+    position === 'bottom' && avoidKeyboard && keyboardHeight > 0
+      ? keyboardHeight + keyboardOffset
+      : 0;
 
   const range = [-(height * 2), Math.max(offset, keyboardAwareOffset)];
   const outputRange =
